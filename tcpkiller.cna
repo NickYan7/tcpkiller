@@ -1,0 +1,54 @@
+sub readbof {
+    local('$barch $handle $data $msg $ttp');
+    $barch  = barch($1);
+
+    println(script_resource("$2 $+ . $+ $barch $+ .o"));
+    $handle = openf(script_resource("$2 $+ . $+ $barch $+ .o"));
+    $data   = readb($handle, -1);
+    closef($handle);
+    if(strlen($data) == 0)
+    {
+        berror($1, "could not read bof file");
+    }
+
+    $ttp = iff( ($4 eq $null || $4 eq ""), "", $4);
+    $msg = iff( ($3 eq $null || $3 eq ""), "Running $2", $3);
+    $msg = iff( ($ttp ne $null && $ttp ne ""), $msg . " (" . $ttp . ")", $msg);
+    # announce what we're doing
+    blog($1, $msg);
+    btask($1, $msg, $ttp);
+    return $data;
+}
+
+alias tcpkiller {
+    local('$args $processName $killCount');
+    
+    # Parse arguments
+    if (size(@_) < 2) {
+        berror($1, "Usage: tcpkiller <process_name> [kill_count]");
+        return;
+    }
+    
+    $processName = $2;
+    $killCount = 1;  # Default
+    
+    if (size(@_) >= 3) {
+        $killCount = int($3);
+    }
+    
+    # Pack arguments for BOF
+    $args = bof_pack($1, "Zi", $processName, $killCount);
+    
+    # Execute BOF
+    beacon_inline_execute($1, &readbof($1, "tcpkiller"), "go", $args);
+}
+
+beacon_command_register(
+    "tcpkiller",
+    "Kill TCP connections for a specific process",
+    "Usage: tcpkiller <process_name> [kill_count]\n\n" .
+    "Example: tcpkiller ncat.exe 5\n" .
+    "This will kill all TCP connections for ncat.exe 5 times with 1 second delay"
+);
+
+
